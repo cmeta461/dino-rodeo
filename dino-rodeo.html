@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DINO RODEO — Texas Trail Runner</title>
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#e8d5a3; --ink:#3b2412; --red:#8f2f1e; --gold:#d9a441;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#1a0f08;font-family:'Special Elite',monospace;color:var(--ink)}
+  #game{position:fixed;inset:0}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:10}
+  .hidden{display:none !important}
+  .poster{
+    background:var(--paper);
+    background-image:radial-gradient(ellipse at center, rgba(255,255,255,.25), rgba(120,80,30,.35));
+    border:6px double var(--ink); box-shadow:0 0 60px rgba(0,0,0,.8), inset 0 0 40px rgba(90,60,20,.35);
+    padding:22px 30px; max-width:640px; width:92%; text-align:center; position:relative;
+    max-height:94vh; overflow-y:auto;
+  }
+  .poster::before,.poster::after{content:'★';position:absolute;top:8px;color:var(--red);font-size:20px}
+  .poster::before{left:12px}.poster::after{right:12px}
+  h1{font-family:'Rye',serif;font-size:clamp(30px,6vw,54px);color:var(--red);letter-spacing:2px;text-shadow:2px 2px 0 rgba(0,0,0,.2)}
+  h2{font-family:'Rye',serif;font-size:clamp(20px,4vw,30px);margin:6px 0}
+  .sub{font-size:14px;letter-spacing:3px;margin-bottom:10px}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+  .chip{
+    border:2px solid var(--ink);background:transparent;color:var(--ink);
+    font-family:'Special Elite',monospace;font-size:14px;padding:7px 12px;cursor:pointer;letter-spacing:1px;
+  }
+  .chip:hover{background:rgba(59,36,18,.12)}
+  .chip.sel{background:var(--ink);color:var(--paper)}
+  .big{
+    font-family:'Rye',serif;font-size:24px;padding:12px 34px;background:var(--red);color:var(--paper);
+    border:3px solid var(--ink);cursor:pointer;letter-spacing:3px;margin-top:12px;
+    box-shadow:4px 4px 0 var(--ink); transition:transform .08s;
+  }
+  .big:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+  .big:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+  label.up{display:inline-block;border-bottom:2px dashed var(--ink);cursor:pointer;font-size:13px;margin:0 8px}
+  input[type=file]{display:none}
+  input[type=color]{width:34px;height:34px;border:2px solid var(--ink);background:none;cursor:pointer;padding:0;vertical-align:middle}
+  .tiny{font-size:12px;opacity:.85;margin-top:8px;line-height:1.5}
+  hr.rope{border:none;border-top:3px dotted var(--ink);margin:12px 0}
+  /* HUD */
+  #hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;
+    padding:14px 20px;z-index:5;pointer-events:none;font-family:'Rye',serif}
+  .hudbox{background:rgba(30,17,8,.55);border:2px solid var(--gold);color:var(--paper);
+    padding:6px 14px;font-size:18px;letter-spacing:2px;text-shadow:1px 1px 0 #000}
+  #hud .r{display:flex;gap:10px;pointer-events:auto}
+  .icon{cursor:pointer;user-select:none}
+  /* Level banner */
+  #banner{position:fixed;top:22%;left:50%;transform:translateX(-50%) rotate(-2deg);z-index:8;pointer-events:none;
+    font-family:'Rye',serif;font-size:clamp(26px,5vw,46px);color:var(--paper);
+    background:var(--red);border:4px solid var(--paper);padding:10px 34px;letter-spacing:3px;
+    box-shadow:0 0 40px rgba(0,0,0,.6);opacity:0;transition:opacity .4s}
+  #banner.show{opacity:1}
+  #toast{position:fixed;bottom:12%;left:50%;transform:translateX(-50%);z-index:8;pointer-events:none;
+    color:var(--gold);font-family:'Rye',serif;font-size:22px;text-shadow:2px 2px 2px #000;opacity:0;transition:opacity .4s}
+  #toast.show{opacity:1}
+  .stamp{display:inline-block;border:4px solid var(--red);color:var(--red);font-family:'Rye',serif;
+    font-size:26px;padding:4px 16px;transform:rotate(-8deg);letter-spacing:4px;margin:8px 0}
+  #prizeArt{font-size:64px;margin:6px 0;animation:bounce 1.2s infinite}
+  @keyframes bounce{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-14px) rotate(4deg)}}
+  .stat{font-size:16px;letter-spacing:2px;margin:3px 0}
+  #touchHint{display:none}
+  @media (pointer:coarse){#touchHint{display:block}}
+  /* ---- CLASSIC B&W (chrome dino) theme: monochrome UI via CSS-var override ---- */
+  body.chrome{--paper:#f7f7f7;--ink:#535353;--red:#5f5f5f;--gold:#8a8a8a;background:#f7f7f7}
+  body.chrome .poster{background-image:none}
+  body.chrome .hudbox{background:none;border-color:#8a8a8a;color:#535353;text-shadow:none}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud" class="hidden">
+  <div class="hudbox" id="hudScore">0000</div>
+  <div class="hudbox" id="hudLevel">LEVEL 1 — DUSTY TRAIL</div>
+  <div class="r">
+    <div class="hudbox icon" id="btnMute" title="music on/off">&#9835;</div>
+    <div class="hudbox icon" id="btnPause" title="pause (P)">&#10073;&#10073;</div>
+  </div>
+</div>
+<div id="banner"></div>
+<div id="toast"></div>
+
+<!-- MAIN MENU -->
+<div id="menu" class="overlay">
+  <div class="poster">
+    <div class="sub">&#9733; THE TERRITORY OF TEXAS PRESENTS &#9733;</div>
+    <h1>DINO RODEO</h1>
+    <div class="sub">WANTED: ONE BRAVE CRITTER TO RUN THE TRAIL</div>
+    <hr class="rope">
+    <h2>Pick yer critter</h2>
+    <div class="row" id="avatarRow"></div>
+    <div class="row">
+      <span style="align-self:center;font-size:13px">HIDE COLOR:</span>
+      <input type="color" id="avatarColor" value="#7da87b">
+      <label class="up" for="glbUpload">&#128193; wrangle in yer own 3D model (.glb)</label>
+      <input type="file" id="glbUpload" accept=".glb,.gltf">
+    </div>
+    <hr class="rope">
+    <h2>How tough are ya?</h2>
+    <div class="row" id="diffRow"></div>
+    <hr class="rope">
+    <div class="row" id="themeRow" style="font-size:13px;align-items:center"><span>LOOK:</span></div>
+    <hr class="rope">
+    <div class="row" style="font-size:13px;align-items:center">
+      <span>MUSIC:</span>
+      <label class="up" for="musicUpload">&#127925; use yer own tune (mp3/ogg/wav)</label>
+      <input type="file" id="musicUpload" accept="audio/*">
+      <span id="musicName" style="font-size:12px;color:var(--red)"></span>
+    </div>
+    <button class="big" id="btnStart">GIDDY UP!</button>
+    <div class="row">
+      <button class="chip hidden" id="btnResume"></button>
+      <button class="chip" onclick="location.href='dino-rodeo-2d.html'">&#127918; play the 2D classic instead</button>
+    </div>
+    <div class="tiny">
+      &#8593;/SPACE = jump &nbsp;&#8226;&nbsp; &#8595; = duck &nbsp;&#8226;&nbsp; P = pause
+      <span id="touchHint"><br>tap = jump &nbsp;&#8226;&nbsp; swipe down = duck</span>
+      <br>5 levels &#8226; survive 'em all &#8226; a surprise waits at the end, partner
+    </div>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameover" class="overlay hidden">
+  <div class="poster">
+    <div class="stamp">BUSTED</div>
+    <h2 id="goTitle">The trail got ya, partner</h2>
+    <div class="stat" id="goScore"></div>
+    <div class="stat" id="goBest"></div>
+    <div class="stat" id="goLevel"></div>
+    <button class="big" id="btnRetry">TRY AGAIN</button>
+    <div class="row">
+      <button class="chip" id="btnRestart">start from scratch</button>
+      <button class="chip" id="btnMenu">back to camp</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRIZE -->
+<div id="prize" class="overlay hidden">
+  <div class="poster">
+    <div class="sub">&#9733; BY ORDER OF THE GOVERNOR OF TEXAS &#9733;</div>
+    <h1 style="font-size:clamp(24px,5vw,40px)">YEE-HAW!</h1>
+    <div id="prizeArt">&#127942;&#129430;&#127914;</div>
+    <h2>THE GOLDEN SPUR AWARD</h2>
+    <div class="tiny" style="font-size:14px">
+      For outrunnin' every cactus, tumbleweed, vulture, rattler<br>
+      and stick o' dynamite between here and El Paso.
+    </div>
+    <div class="stamp" style="border-color:var(--gold);color:#8a6a1f">LEGEND</div>
+    <div class="stat" id="przScore"></div>
+    <div class="stat" style="color:var(--red)" id="przUnlock">&#128275; SECRET UNLOCKED: THE GOLDEN JACKALOPE</div>
+    <button class="big" id="btnPrizeAgain">RIDE AGAIN</button>
+    <div class="row"><button class="chip" id="btnPrizeMenu">back to camp</button></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+"use strict";
+// ================================= CONFIG =================================
+const LEVELS = [
+  {name:"DUSTY TRAIL",     dist:400,  speed:16, spawn:1.9, obstacles:["cactus"],                                       sky:0xffca7a, fog:0xf2b877},
+  {name:"TUMBLEWEED ALLEY",dist:500,  speed:19, spawn:1.6, obstacles:["cactus","tumbleweed"],                          sky:0xffab5e, fog:0xe89b60},
+  {name:"VULTURE CANYON",  dist:600,  speed:22, spawn:1.4, obstacles:["cactus","tumbleweed","vulture"],                sky:0xe87a4d, fog:0xc96a48},
+  {name:"RATTLER RIDGE",   dist:700,  speed:25, spawn:1.2, obstacles:["cactus","tumbleweed","vulture","snake"],        sky:0x4a3060, fog:0x3a2850},
+  {name:"OUTLAW SUNSET",   dist:900,  speed:29, spawn:1.0, obstacles:["cactus","tumbleweed","vulture","snake","tnt"],  sky:0x1c1230, fog:0x241838},
+];
+const DIFFS = [
+  {name:"GREENHORN", spd:0.8, spawn:1.3},
+  {name:"RANCH HAND",spd:1.0, spawn:1.0},
+  {name:"GUNSLINGER",spd:1.15,spawn:0.85},
+  {name:"OUTLAW",    spd:1.3, spawn:0.7},
+];
+const G = -60, JUMP_V = 21, PLAYER_X = 0, GROUND_Y = 0;
+
+// ================================= STATE =================================
+const S = {
+  mode:"menu",            // menu | play | pause | dead | prize
+  level:0, diff:1, dist:0, score:0,
+  speed:0, spawnTimer:0, t:0,
+  vy:0, y:0, ducking:false,
+  best:+(localStorage.getItem("dinoRodeoBest")||0),
+  ckpt:+(localStorage.getItem("dinoRodeoCkpt")||0),
+  goldUnlocked: localStorage.getItem("dinoRodeoGold")==="1",
+  theme: localStorage.getItem("dinoRodeoTheme")||"rodeo",   // shared with the 2D version
+  avatar:"trex", color:"#7da87b", customGLB:null,
+};
+const CHROME = () => S.theme==="chrome";
+
+// ================================= SCENE =================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xf2b877, 30, 120);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 300);
+camera.position.set(-6.5, 3.6, 11.5);
+camera.lookAt(5, 2.4, 0);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.getElementById("game").appendChild(renderer.domElement);
+addEventListener("resize", () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const sun = new THREE.DirectionalLight(0xfff2d0, 1.1);
+sun.position.set(-20, 30, 10);
+sun.castShadow = true;
+sun.shadow.camera.left=-30; sun.shadow.camera.right=60;
+sun.shadow.camera.top=30; sun.shadow.camera.bottom=-10;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.radius = 3;
+const hemi = new THREE.HemisphereLight(0xffe8c0, 0x8a5a2a, .55);
+scene.add(sun, hemi);
+
+// mat helper
+const mat = (c, opt={}) => new THREE.MeshLambertMaterial(Object.assign({color:c}, opt));
+const box = (w,h,d,c) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c));
+
+// ---- ground: two long planes leapfrogging toward the camera, speckled canvas texture
+const groundTex = (() => {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+  const c = cv.getContext("2d");
+  c.fillStyle = "#c99b5f"; c.fillRect(0,0,256,256);
+  for (let i=0;i<1200;i++){
+    c.fillStyle = `rgba(${90+Math.random()*90|0},${55+Math.random()*55|0},${25+Math.random()*20|0},${.12+Math.random()*.25})`;
+    const s = .5+Math.random()*2.5;
+    c.fillRect(Math.random()*256, Math.random()*256, s, s);
+  }
+  // sparse dry-grass tufts
+  c.strokeStyle = "rgba(140,110,50,.5)";
+  for (let i=0;i<70;i++){
+    const x = Math.random()*256, y = Math.random()*256;
+    c.beginPath(); c.moveTo(x,y); c.lineTo(x+(Math.random()*4-2), y-3-Math.random()*4); c.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(26, 5);
+  return t;
+})();
+const groundMat = new THREE.MeshLambertMaterial({map:groundTex});
+const grounds = [0,1].map(i => {
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(200, 40), groundMat);
+  g.rotation.x = -Math.PI/2; g.position.set(i*200, 0, 0);
+  g.receiveShadow = true; scene.add(g); return g;
+});
+// wagon-rut trail: two worn lines
+for (const z of [-.8, .8]){
+  const rut = new THREE.Mesh(new THREE.PlaneGeometry(400, .5),
+    new THREE.MeshLambertMaterial({color:0xa87e48, transparent:true, opacity:.7}));
+  rut.rotation.x = -Math.PI/2; rut.position.set(0, .01, z); scene.add(rut);
+}
+
+// ---- parallax scenery (mesas, distant cacti, rail fence) — recycled pool
+const scenery = [];
+function makeMesa(){
+  const g = new THREE.Group();
+  const h = 6+Math.random()*8, w = 8+Math.random()*10;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(w*.55, w*.8, h, 6), mat(0xa5603a));
+  m.position.y = h/2; g.add(m);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(w*.6, w*.55, h*.15, 6), mat(0xc07a4a));
+  top.position.y = h+h*.075; g.add(top);
+  return g;
+}
+function makeSkull(){
+  const g = new THREE.Group();
+  const s = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6), mat(0xe8e0cc));
+  s.scale.set(1, .8, .9); s.position.y = .4; g.add(s);
+  return g;
+}
+function makeFencePost(){
+  const g = new THREE.Group();
+  const p = box(.25, 1.6, .25, 0x6b4a2a); p.position.y = .8; g.add(p);
+  return g;
+}
+for (let i=0;i<14;i++){
+  const m = makeMesa();
+  m.position.set(-40+Math.random()*260, 0, -(28+Math.random()*50));
+  m.userData.par = .25; scenery.push(m); scene.add(m);
+}
+for (let i=0;i<10;i++){
+  const f = Math.random()<.3 ? makeSkull() : makeFencePost();
+  f.position.set(Math.random()*200, 0, -(6+Math.random()*8));
+  f.userData.par = 1; scenery.push(f); scene.add(f);
+}
+// rocks — trailside and foreground for depth
+function makeRock(){
+  const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.4+Math.random()*.7, 0),
+    mat(new THREE.Color().setHSL(.07, .3, .3+Math.random()*.15)));
+  r.scale.y = .6; r.rotation.y = Math.random()*Math.PI;
+  r.position.y = .15; r.castShadow = true;
+  return r;
+}
+for (let i=0;i<9;i++){
+  const r = makeRock();
+  const fore = Math.random()<.35;
+  r.position.x = Math.random()*220-10;
+  r.position.z = fore ? 3.5+Math.random()*2.5 : -(3+Math.random()*6);
+  r.userData.par = fore ? 1.25 : 1;
+  scenery.push(r); scene.add(r);
+}
+// background cacti (non-lethal set dressing)
+for (let i=0;i<8;i++){
+  const c = new THREE.Group();
+  const h = 1.5+Math.random()*2;
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(.2,.25,h,7), mat(0x35603a));
+  t.position.y = h/2; c.add(t);
+  const a = new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.9,6), mat(0x35603a));
+  a.position.set(.3, h*.55, 0); a.rotation.z = 1.1; c.add(a);
+  c.position.set(Math.random()*240-20, 0, -(10+Math.random()*14));
+  c.userData.par = .7; scenery.push(c); scene.add(c);
+}
+// windmills — spinning fans, pure texas
+const windmills = [];
+function makeWindmill(){
+  const g = new THREE.Group();
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(.12, .55, 8, 4), mat(0x5a4a3a));
+  tower.position.y = 4; g.add(tower);
+  const fan = new THREE.Group();
+  for (let i=0;i<8;i++){
+    const b = box(.06, 2.0, .35, 0x9a9a8a);
+    b.position.y = 1.05;
+    const arm = new THREE.Group(); arm.add(b);
+    arm.rotation.x = i*Math.PI/4;   // radial in the yz plane, faces the camera
+    fan.add(arm);
+  }
+  fan.position.set(0, 8.2, .4); g.add(fan);
+  const vane = box(1.2, .5, .06, 0x8a7a5a); vane.position.set(-.9, 8.0, 0); g.add(vane);
+  g.userData.fan = fan;
+  return g;
+}
+for (const x of [40, 150]){
+  const w = makeWindmill();
+  w.position.set(x, 0, -20); w.userData.par = .5;
+  scenery.push(w); windmills.push(w); scene.add(w);
+}
+// clouds
+const clouds = [];
+for (let i=0;i<6;i++){
+  const g = new THREE.Group();
+  for (let j=0;j<3+Math.random()*2;j++){
+    const p = new THREE.Mesh(new THREE.SphereGeometry(1.5+Math.random()*2, 8, 6),
+      new THREE.MeshLambertMaterial({color:0xfff2e0, transparent:true, opacity:.85}));
+    p.position.set(j*2.2-2, Math.random()*.8, Math.random()*1.5);
+    p.scale.y = .45; g.add(p);
+  }
+  g.position.set(Math.random()*220-40, 15+Math.random()*8, -(40+Math.random()*30));
+  clouds.push(g); scene.add(g);
+}
+// sun disc (becomes the moon at night)
+const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(6, 32),
+  new THREE.MeshBasicMaterial({color:0xffd9a0, fog:false, transparent:true, opacity:.95}));
+sunDisc.position.set(50, 24, -85);
+sunDisc.lookAt(camera.position);
+scene.add(sunDisc);
+// stars for night levels
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute("position", new THREE.Float32BufferAttribute(
+  Array.from({length:600}, (_,i)=> i%3===1 ? 20+Math.random()*80 : (Math.random()-.5)*300), 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({color:0xfff8e0, size:.6, transparent:true, opacity:0}));
+scene.add(stars);
+
+// ================================= AVATARS =================================
+// Every avatar is ~2 units tall, feet at y=0, built to face +x (run direction is obstacles moving -x).
+// Sculpting kit: smooth standard materials, rounded parts, limbs that pivot at the hip.
+const smat = (c, r=.8, m=.05) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+const sph  = (r, c, seg=20) => new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(10, seg*.7|0)), smat(c));
+const cyl  = (rT, rB, h, c, seg=14) => new THREE.Mesh(new THREE.CylinderGeometry(rT, rB, h, seg), smat(c));
+const cone2 = (r, h, c, seg=10) => new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), smat(c));
+function leg(hipX, hipY, hipZ, len, r, c, footC){ // pivot sits at the hip so the run cycle swings naturally
+  const p = new THREE.Group(); p.position.set(hipX, hipY, hipZ);
+  const thigh = sph(r*1.5, c); thigh.scale.set(1, 1.4, 1); thigh.position.y = -len*.22; p.add(thigh);
+  const shin = cyl(r*.55, r*.78, len*.75, c); shin.position.y = -len*.6; p.add(shin);
+  const foot = sph(r*.85, footC ?? c); foot.scale.set(1.6, .55, 1); foot.position.set(r*.5, -len, 0); p.add(foot);
+  return p;
+}
+function eyeball(x, y, z){
+  const g = new THREE.Group();
+  g.add(sph(.075, 0xf5f0e0, 10));
+  const pup = sph(.038, 0x141414, 8); pup.position.set(.048, .012, 0); g.add(pup);
+  g.position.set(x, y, z);
+  return g;
+}
+function buildTrex(c){
+  const g = new THREE.Group(), C = new THREE.Color(c);
+  const dark = C.clone().multiplyScalar(.65), belly = C.clone().lerp(new THREE.Color(0xf0e6c8), .45);
+  const torso = sph(.75, C); torso.scale.set(1.35, 1, .85); torso.position.set(-.05, 1.35, 0); torso.rotation.z = -.12; g.add(torso);
+  const chest = sph(.5, belly); chest.scale.set(.9, .9, .7); chest.position.set(.42, 1.28, 0); g.add(chest);
+  const neck = sph(.4, C); neck.scale.set(.8, 1.15, .7); neck.position.set(.8, 1.8, 0); g.add(neck);
+  const head = new THREE.Group(); head.position.set(1.1, 2.15, 0);
+  const skull = sph(.38, C); skull.scale.set(1.1, .9, .85); head.add(skull);
+  const snout = sph(.3, C); snout.scale.set(1.5, .62, .72); snout.position.set(.35, -.05, 0); head.add(snout);
+  const jaw = sph(.24, dark); jaw.scale.set(1.5, .45, .62); jaw.position.set(.32, -.26, 0); head.add(jaw);
+  for (let i=0;i<4;i++){
+    const t = cone2(.028, .09, 0xf5f0e0, 6); t.rotation.x = Math.PI; t.position.set(.28+i*.13, -.16, .17); head.add(t);
+    const t2 = t.clone(); t2.position.z = -.17; head.add(t2);
+  }
+  head.add(eyeball(.14, .17, .27)); head.add(eyeball(.14, .17, -.27));
+  g.add(head);
+  for (let i=0;i<4;i++){ // tapering tail
+    const s = sph(.4-.085*i, C); s.scale.set(1.5, .85, .8);
+    s.position.set(-.85-i*.48, 1.28+i*.08, 0); g.add(s);
+  }
+  for (let i=0;i<5;i++){ // back ridge
+    const r = cone2(.06, .15, dark, 6); r.position.set(.35-i*.38, 1.98-Math.abs(i-1.5)*.09, 0); g.add(r);
+  }
+  for (const s of [1,-1]){ // stubby arms, obviously
+    const a = new THREE.Group(); a.position.set(.55, 1.45, s*.33);
+    const up = cyl(.06, .09, .35, C); up.position.set(.1, -.12, 0); up.rotation.z = -.7; a.add(up);
+    const claw = sph(.07, dark); claw.position.set(.26, -.27, 0); a.add(claw);
+    g.add(a);
+  }
+  const legL = leg(-.15, 1.05, .34, 1.05, .22, C, dark);
+  const legR = leg(-.15, 1.05, -.34, 1.05, .22, C, dark);
+  g.add(legL, legR);
+  g.userData.legs = [legL, legR];
+  return g;
+}
+function buildCowboy(c){
+  const g = new THREE.Group(), C = new THREE.Color(c);
+  const denim = new THREE.Color(0x3a4a6b), skin = new THREE.Color(0xdba57a), leather = new THREE.Color(0x5a3a22);
+  const legL = leg(0, .95, .17, .95, .14, denim, leather);
+  const legR = leg(0, .95, -.17, .95, .14, denim, leather);
+  g.add(legL, legR);
+  const torso = cyl(.3, .37, .8, C); torso.position.set(0, 1.42, 0); g.add(torso);
+  const vest = cyl(.33, .4, .55, leather); vest.position.set(-.06, 1.4, 0); g.add(vest); // shirt shows at the chest
+  const belt = cyl(.34, .34, .09, 0x2a1a10); belt.position.set(0, 1.03, 0); g.add(belt);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(.05, .1, .13), smat(0xd9a441, .35, .9));
+  buckle.position.set(.33, 1.03, 0); g.add(buckle);
+  const wrap = new THREE.Mesh(new THREE.TorusGeometry(.2, .07, 8, 14), smat(0x8f2f1e));
+  wrap.rotation.x = Math.PI/2; wrap.position.set(0, 1.9, 0); g.add(wrap);
+  const kerchief = cone2(.15, .3, 0x8f2f1e, 4); kerchief.rotation.x = Math.PI; kerchief.position.set(.19, 1.76, 0); g.add(kerchief);
+  const head = sph(.28, skin); head.position.set(0, 2.15, 0); g.add(head);
+  const nose = sph(.05, skin); nose.position.set(.27, 2.13, 0); g.add(nose);
+  g.add(eyeball(.22, 2.21, .11)); g.add(eyeball(.22, 2.21, -.11));
+  const stache = sph(.08, 0x4a2f1a); stache.scale.set(.9, .4, 1.6); stache.position.set(.25, 2.04, 0); g.add(stache);
+  const brim = cyl(.52, .52, .04, leather, 18); brim.position.set(0, 2.38, 0); brim.rotation.x = .05; g.add(brim);
+  const crown = cyl(.23, .28, .3, leather); crown.position.set(0, 2.53, 0); g.add(crown);
+  const band = cyl(.29, .29, .07, 0x2a1a10); band.position.set(0, 2.43, 0); g.add(band);
+  const arm = z => {
+    const a = new THREE.Group(); a.position.set(0, 1.75, z);
+    const sleeve = cyl(.09, .11, .5, C); sleeve.position.y = -.25; a.add(sleeve);
+    const hand = sph(.09, skin); hand.position.y = -.55; a.add(hand);
+    return a;
+  };
+  const armL = arm(.43), armR = arm(-.43);
+  g.add(armL, armR);
+  g.userData.legs = [legL, legR, armR, armL]; // arms counter-swing the legs
+  return g;
+}
+function buildHorse(c){
+  const g = new THREE.Group(), C = new THREE.Color(c);
+  const dark = new THREE.Color(0x2f2318), maneC = new THREE.Color(0x3a2a1a);
+  const barrel = sph(.6, C); barrel.scale.set(1.55, 1, .82); barrel.position.set(0, 1.32, 0); g.add(barrel);
+  const rump = sph(.48, C); rump.scale.set(1, 1, .85); rump.position.set(-.72, 1.35, 0); g.add(rump);
+  const chest = sph(.42, C); chest.position.set(.68, 1.3, 0); g.add(chest);
+  const neck = cyl(.19, .32, .95, C); neck.position.set(.95, 1.92, 0); neck.rotation.z = -.55; g.add(neck);
+  const head = new THREE.Group(); head.position.set(1.33, 2.33, 0);
+  const skull = sph(.24, C); skull.scale.set(1.1, 1, .85); head.add(skull);
+  const muzzle = cyl(.11, .17, .42, C.clone().multiplyScalar(.85)); muzzle.rotation.z = 1.85; muzzle.position.set(.3, -.1, 0); head.add(muzzle);
+  for (const s of [1,-1]){
+    const e = cone2(.06, .18, C, 6); e.position.set(-.05, .3, s*.12); e.rotation.x = s*.25; head.add(e);
+  }
+  head.add(eyeball(.1, .1, .2)); head.add(eyeball(.1, .1, -.2));
+  g.add(head);
+  for (let i=0;i<5;i++){ // mane down the neck
+    const m = sph(.09, maneC); m.scale.set(.7, 1.6, .5); m.position.set(.68+i*.13, 1.68+i*.17, 0); g.add(m);
+  }
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(.55, .07, .95), smat(0x8f2f1e)); blanket.position.set(-.05, 1.86, 0); g.add(blanket);
+  const saddle = sph(.26, 0x5a3a22); saddle.scale.set(1.2, .55, 1); saddle.position.set(-.05, 1.95, 0); g.add(saddle);
+  const horn = sph(.06, 0x5a3a22); horn.position.set(.2, 2.04, 0); g.add(horn);
+  const girth = new THREE.Mesh(new THREE.TorusGeometry(.62, .04, 6, 20), smat(0x5a3a22));
+  girth.rotation.y = Math.PI/2; girth.scale.set(1, 1, .85); girth.position.set(-.05, 1.32, 0); g.add(girth);
+  for (let i=0;i<3;i++){ // tail
+    const t = sph(.14-.03*i, maneC); t.scale.set(.8, 1.8, .8); t.position.set(-1.2-i*.12, 1.15-i*.27, 0); g.add(t);
+  }
+  const mk = (x,z) => leg(x, 1.0, z, 1.0, .13, C, dark);
+  const LF = mk(.6,.28), RF = mk(.6,-.28), RH = mk(-.7,-.28), LH = mk(-.7,.28);
+  g.add(LF, RF, RH, LH);
+  g.userData.legs = [LF, RF, RH, LH]; // ordering gives a diagonal-pair trot
+  return g;
+}
+function buildArmadillo(c){
+  const g = new THREE.Group(), C = new THREE.Color(c);
+  const dark = C.clone().multiplyScalar(.68), skin = C.clone().lerp(new THREE.Color(0xd8b090), .55);
+  const shell = sph(.85, C); shell.scale.set(1.25, .85, .95); shell.position.set(-.1, .92, 0); g.add(shell);
+  for (let i=0;i<4;i++){ // armor bands
+    const band = new THREE.Mesh(new THREE.TorusGeometry(.8-.02*i, .05, 8, 22), smat(dark));
+    band.rotation.y = Math.PI/2; band.scale.set(1, .85, .95); band.position.set(-.46+i*.3, .92, 0); g.add(band);
+  }
+  const head = sph(.28, skin); head.scale.set(1.1, .9, .8); head.position.set(.98, .95, 0); g.add(head);
+  const snout = cyl(.05, .12, .4, skin); snout.rotation.z = -Math.PI/2+.12; snout.position.set(1.3, .88, 0); g.add(snout);
+  for (const s of [1,-1]){
+    const ear = sph(.1, skin); ear.scale.set(.5, 1.4, .3); ear.position.set(.88, 1.25, s*.13); ear.rotation.x = s*.25; g.add(ear);
+  }
+  g.add(eyeball(1.13, 1.03, .12)); g.add(eyeball(1.13, 1.03, -.12));
+  for (let i=0;i<3;i++){ // ringed tapering tail
+    const t = sph(.13-.035*i, skin); t.position.set(-1.12-i*.24, .72-i*.09, 0); g.add(t);
+  }
+  const mk = (x,z) => leg(x, .55, z, .55, .12, skin, dark);
+  const LF = mk(.45,.32), RF = mk(.45,-.32), RH = mk(-.55,-.32), LH = mk(-.55,.32);
+  g.add(LF, RF, RH, LH);
+  g.userData.legs = [LF, RF, RH, LH];
+  return g;
+}
+function buildJackalope(c, gold){
+  const g = new THREE.Group(), C = gold ? new THREE.Color(0xd9a441) : new THREE.Color(c);
+  const belly = C.clone().lerp(new THREE.Color(0xfff5e0), .5);
+  const body = sph(.58, C); body.scale.set(1.15, .95, .9); body.position.set(-.05, .9, 0); g.add(body);
+  for (const s of [1,-1]){ // powerful haunches
+    const h = sph(.32, C); h.scale.set(1, 1.15, .8); h.position.set(-.42, .72, s*.3); g.add(h);
+  }
+  const chest = sph(.3, belly); chest.position.set(.33, .75, 0); g.add(chest);
+  const head = sph(.36, C); head.position.set(.6, 1.55, 0); g.add(head);
+  const muzzle = sph(.18, C); muzzle.scale.set(1.2, .8, .8); muzzle.position.set(.87, 1.47, 0); g.add(muzzle);
+  const nose = sph(.05, 0xd88a8a, 8); nose.position.set(1.05, 1.5, 0); g.add(nose);
+  g.add(eyeball(.83, 1.65, .17)); g.add(eyeball(.83, 1.65, -.17));
+  for (const s of [1,-1]){ // long ears
+    const ear = sph(.16, C); ear.scale.set(.5, 2.3, .25); ear.position.set(.42, 2.15, s*.17);
+    ear.rotation.x = s*.22; ear.rotation.z = -.12; g.add(ear);
+  }
+  // antlers — it's a jackalope, obviously
+  for (const s of [1,-1]){
+    const a = cyl(.04, .06, .7, 0x8a6a3a, 7); a.position.set(.72, 2.2, s*.3); a.rotation.z = -.4; a.rotation.x = s*.5; g.add(a);
+    const a2 = cyl(.03, .05, .4, 0x8a6a3a, 7); a2.position.set(.82, 2.4, s*.42); a2.rotation.x = s*1.1; g.add(a2);
+    const a3 = cyl(.02, .04, .28, 0x8a6a3a, 7); a3.position.set(.88, 2.34, s*.28); a3.rotation.z = -.9; g.add(a3);
+  }
+  const tail = sph(.16, 0xfff5e0); tail.position.set(-.68, 1.0, 0); g.add(tail);
+  const FL = leg(.32, .6, .18, .6, .09, C), FR = leg(.32, .6, -.18, .6, .09, C);
+  const RR = leg(-.45, .55, -.3, .55, .11, C), RL = leg(-.45, .55, .3, .55, .11, C);
+  g.add(FL, FR, RR, RL);
+  g.userData.legs = [FL, FR, RR, RL];
+  if (gold) g.traverse(o => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({
+    color:o.material.color, metalness:.85, roughness:.28, emissive:0x2a1c00}); }); // solid-gold trophy finish
+  return g;
+}
+const AVATARS = {
+  trex:      {label:"T-REX",     build:buildTrex,      color:"#7da87b"},
+  cowboy:    {label:"COWBOY",    build:buildCowboy,    color:"#4a6b8a"},
+  horse:     {label:"MUSTANG",   build:buildHorse,     color:"#8a5a3a"},
+  armadillo: {label:"ARMADILLO", build:buildArmadillo, color:"#9a8a6a"},
+  jackalope: {label:"JACKALOPE", build:buildJackalope, color:"#b0937a"},
+  gold:      {label:"&#11088; GOLDEN JACKALOPE", build:(c)=>buildJackalope(c,true), color:"#d9a441", secret:true},
+};
+
+let player = new THREE.Group();
+scene.add(player);
+function setAvatar(){
+  scene.remove(player);
+  if (S.avatar === "custom" && S.customGLB){
+    player = new THREE.Group();
+    const obj = S.customGLB.clone();
+    // normalize to ~2 units tall, feet at y=0
+    const bb = new THREE.Box3().setFromObject(obj);
+    const size = bb.getSize(new THREE.Vector3());
+    const s = 2 / Math.max(size.y, .001);
+    obj.scale.setScalar(s);
+    const bb2 = new THREE.Box3().setFromObject(obj);
+    obj.position.y -= bb2.min.y;
+    obj.position.x -= (bb2.min.x+bb2.max.x)/2;
+    player.add(obj);
+    player.userData.legs = [];
+  } else {
+    player = AVATARS[S.avatar].build(S.color);
+  }
+  player.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  player.position.set(PLAYER_X, 0, 0);
+  scene.add(player);
+}
+setAvatar();
+
+// ================================= OBSTACLES =================================
+// Each obstacle: {mesh, kind, w, h, yBase, alive}. Hitbox = x/y AABB (single-lane game).
+const obstacles = [];
+const BUILDERS = {
+  cactus(){
+    // Fair, aligned clusters: centre the cacti on the group origin — the hitbox is centred there
+    // too, and the old off-centre build (cacti at i*.9) left a tall triple's box ~0.9 units out of
+    // line with what you see, which made it feel impossible. Also cap width/height to what the jump
+    // can actually clear at the current scroll speed.
+    const g = new THREE.Group(), c = 0x3f7042;
+    const grav = -G, pw = .9, SP = .75, SAFE = .65;   // SAFE<1 => timing headroom (~130ms window)
+    const v = Math.max(9, S.speed);
+    const W = k => (k-1)*SP + .8;                     // cluster hitbox width
+    const clearH = w => {                             // tallest fair cactus for a cluster this wide
+      const need = (w+pw)/(SAFE*v), val = need*grav/2;
+      const inside = JUMP_V*JUMP_V - val*val;
+      return inside<=0 ? -1 : inside/(2*grav) + .15;
+    };
+    let n = 1+Math.floor(Math.random()*3), cap;
+    while ((cap = clearH(W(n))) < 1.2 && n > 1) n--;  // thin the bunch until it's jumpable
+    cap = cap < 0 ? 1.2 : Math.max(1.2, cap);
+    const hMax = Math.min(2.8, cap), hMin = Math.min(1.6, hMax);
+    let tallest = 0;
+    for (let i=0;i<n;i++){
+      const h = hMin + Math.random()*(hMax-hMin); tallest = Math.max(tallest, h);
+      const x = (i-(n-1)/2)*SP;                        // centred on the group origin
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,h,8), mat(c));
+      trunk.position.set(x, h/2, (Math.random()-.5)*.4); g.add(trunk);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.8,6), mat(c));
+      arm.position.set(x+.3, h*.6, 0); arm.rotation.z = 1.2; g.add(arm);
+    }
+    return {mesh:g, w:W(n), h:tallest, yBase:0};
+  },
+  tumbleweed(){
+    const g = new THREE.Mesh(new THREE.IcosahedronGeometry(.9, 1), new THREE.MeshLambertMaterial({color:0x9a7a4a, wireframe:true}));
+    return {mesh:g, w:1.4, h:1.6, yBase:.9, roll:true};
+  },
+  vulture(){
+    const g = new THREE.Group();
+    const body = box(1.1, .4, .4, 0x2a2a2a); g.add(body);
+    const head = box(.35, .3, .3, 0x8f2f1e); head.position.set(.65, .1, 0); g.add(head);
+    const wL = box(.7, .08, 1.4, 0x1a1a1a); wL.position.set(0, .15, .8); g.add(wL);
+    const wR = wL.clone(); wR.position.z = -.8; g.add(wR);
+    g.userData.wings = [wL, wR];
+    const yBase = Math.random()<.5 ? 2.1 : 3.1; // low = must duck, high = free pass... barely
+    return {mesh:g, w:1.6, h:1.2, yBase, fly:true};
+  },
+  snake(){
+    const g = new THREE.Group();
+    for (let i=0;i<5;i++){
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.28-.02*i, 8, 6), mat(0x7a6a2a));
+      s.position.set(-i*.4, .25, Math.sin(i*1.6)*.15); g.add(s);
+    }
+    const tongue = box(.25,.04,.04,0xcc3333); tongue.position.set(.4,.25,0); g.add(tongue);
+    return {mesh:g, w:1.8, h:.6, yBase:0, slither:true, spdMul:1.35};
+  },
+  tnt(){
+    const g = new THREE.Group();
+    const crate = box(1.1, 1.1, 1.1, 0x8f5a2a); crate.position.y = .55; g.add(crate);
+    const label = box(1.12, .3, 1.12, 0xd9d0b8); label.position.y = .55; g.add(label);
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.5,5), mat(0x222222)); fuse.position.set(0,1.35,0); fuse.rotation.z=.3; g.add(fuse);
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(.12,6,6), new THREE.MeshBasicMaterial({color:0xffcc33})); spark.position.set(.15,1.6,0); g.add(spark);
+    g.userData.spark = spark;
+    return {mesh:g, w:1.1, h:1.7, yBase:0};
+  },
+};
+function spawnObstacle(){
+  const kinds = LEVELS[S.level].obstacles;
+  const kind = kinds[Math.floor(Math.random()*kinds.length)];
+  const o = BUILDERS[kind]();
+  o.kind = kind; o.alive = true; o.spdMul = o.spdMul || 1;
+  o.mesh.position.set(55, o.yBase, 0);
+  o.mesh.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  scene.add(o.mesh);
+  obstacles.push(o);
+}
+
+// ================================= MUSIC (Web Audio, synthesized western) =================================
+const Music = {
+  ctx:null, muted:false, custom:null, nextBeat:0, beat:0, timer:null,
+  // A minor pentatonic — the spaghetti-western scale
+  scale:[220, 261.6, 293.7, 329.6, 392, 440, 523.3],
+  ensure(){ if (!this.ctx) this.ctx = new (window.AudioContext||window.webkitAudioContext)(); if (this.ctx.state==="suspended") this.ctx.resume(); },
+  tone(f, t, dur, type, vol, slide){
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t+dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(.001, t+dur);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t+dur+.02);
+  },
+  noise(t, dur, vol){ // percussive hit
+    const n = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    const buf = this.ctx.createBuffer(1, this.ctx.sampleRate*dur, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i=0;i<d.length;i++) d[i] = (Math.random()*2-1)*(1-i/d.length);
+    n.buffer = buf;
+    g.gain.value = vol;
+    n.connect(g).connect(this.ctx.destination);
+    n.start(t);
+  },
+  start(){
+    if (this.custom){ if(!this.muted){this.custom.loop=true; this.custom.play().catch(()=>{});} return; }
+    this.ensure();
+    this.nextBeat = this.ctx.currentTime + .1;
+    this.beat = 0;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = setInterval(() => this.schedule(), 60);
+  },
+  stop(){
+    if (this.timer) clearInterval(this.timer), this.timer = null;
+    if (this.custom){ this.custom.pause(); }
+  },
+  schedule(){
+    if (this.muted || S.mode!=="play") return;
+    const bpm = 100 + S.speed*2.2; // tempo rides the game speed
+    const spb = 60/bpm;
+    while (this.nextBeat < this.ctx.currentTime + .25){
+      const t = this.nextBeat, b = this.beat;
+      // gallop: bass on 1, da-da-DUM feel
+      this.tone(b%4===0?110:82.4, t, spb*.9, "triangle", .18);
+      this.tone(b%4===0?110:82.4, t+spb*.5, spb*.35, "triangle", .12);
+      this.tone(b%4===0?110:82.4, t+spb*.75, spb*.25, "triangle", .14);
+      // brush snare on off-beats
+      if (b%2===1) this.noise(t, .06, .07);
+      // melody: lazy random walk on pentatonic, phrase every 8 beats
+      if (b%2===0){
+        this._mi = Math.max(0, Math.min(this.scale.length-1, (this._mi??3) + (Math.random()<.5?-1:1)));
+        const f = this.scale[b%16===0 ? 0 : this._mi];
+        this.tone(f, t, spb*1.6, "square", .06);
+        this.tone(f*1.005, t, spb*1.6, "sawtooth", .025); // desert detune shimmer
+      }
+      // whistle flourish at phrase start (that ennio feel)
+      if (b%16===0) this.tone(880, t, spb*2.5, "sine", .05, 660);
+      this.nextBeat += spb; this.beat++;
+    }
+  },
+  jump(){ if (!this.muted && this.ctx && !this.custom) this.tone(330, this.ctx.currentTime, .18, "sine", .15, 660); },
+  hit(){ if (!this.muted && this.ctx){ this.noise(this.ctx.currentTime, .3, .3); this.tone(110, this.ctx.currentTime, .5, "sawtooth", .2, 40);} },
+  levelUp(){ if (this.muted || !this.ctx || this.custom) return;
+    [523,659,784,1047].forEach((f,i)=> this.tone(f, this.ctx.currentTime+i*.12, .3, "square", .12)); },
+  fanfare(){ if (this.muted || !this.ctx) return;
+    [392,523,659,784,659,784,1047].forEach((f,i)=> this.tone(f, this.ctx.currentTime+i*.18, .4, "square", .15)); },
+};
+
+// ================================= FIREWORKS (prize) =================================
+const fireworks = [];
+function burstFirework(){
+  const n = 80, pos = new Float32Array(n*3), vel = [];
+  const cx = 10+Math.random()*20, cy = 8+Math.random()*8, cz = -10-Math.random()*15;
+  for (let i=0;i<n;i++){
+    pos.set([cx,cy,cz], i*3);
+    const th = Math.random()*Math.PI*2, ph = Math.random()*Math.PI;
+    const s = 4+Math.random()*6;
+    vel.push([Math.sin(ph)*Math.cos(th)*s, Math.cos(ph)*s, Math.sin(ph)*Math.sin(th)*s]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(geo, new THREE.PointsMaterial({
+    color:[0xd9a441,0xff5533,0x66ccff,0xff88cc][Math.floor(Math.random()*4)], size:.35, transparent:true}));
+  scene.add(p);
+  fireworks.push({p, vel, life:1.6});
+  if (Music.ctx && !Music.muted) Music.noise(Music.ctx.currentTime, .25, .15);
+}
+function updateFireworks(dt){
+  for (let i=fireworks.length-1;i>=0;i--){
+    const f = fireworks[i]; f.life -= dt;
+    const pos = f.p.geometry.attributes.position.array;
+    for (let j=0;j<f.vel.length;j++){
+      f.vel[j][1] -= 9*dt;
+      pos[j*3]+=f.vel[j][0]*dt; pos[j*3+1]+=f.vel[j][1]*dt; pos[j*3+2]+=f.vel[j][2]*dt;
+    }
+    f.p.geometry.attributes.position.needsUpdate = true;
+    f.p.material.opacity = Math.max(0, f.life/1.6);
+    if (f.life<=0){ scene.remove(f.p); fireworks.splice(i,1); }
+  }
+}
+
+// ================================= DUST =================================
+const DUST_N = 70;
+const dustPos = new Float32Array(DUST_N*3).fill(-999);
+const dustLife = new Float32Array(DUST_N);
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({color:0xdbb27e, size:.3, transparent:true, opacity:.7}));
+scene.add(dust);
+let dustI = 0;
+function emitDust(x, y, z){
+  dustI = (dustI+1)%DUST_N;
+  dustLife[dustI] = .45+Math.random()*.35;
+  dustPos[dustI*3] = x; dustPos[dustI*3+1] = y; dustPos[dustI*3+2] = z;
+}
+function updateDust(dt){
+  for (let i=0;i<DUST_N;i++){
+    if (dustLife[i] <= 0) continue;
+    dustLife[i] -= dt;
+    dustPos[i*3]   -= S.speed*.35*dt;
+    dustPos[i*3+1] += dt*1.6;
+    dustPos[i*3+2] += (Math.random()-.5)*dt*2;
+    if (dustLife[i] <= 0) dustPos[i*3+1] = -999;
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+}
+
+// ================================= UI =================================
+const $ = id => document.getElementById(id);
+const show = (el,on=true) => el.classList.toggle("hidden", !on);
+function banner(text, ms=1800){
+  $("banner").textContent = text; $("banner").classList.add("show");
+  setTimeout(()=> $("banner").classList.remove("show"), ms);
+}
+function toast(text, ms=1600){
+  $("toast").textContent = text; $("toast").classList.add("show");
+  setTimeout(()=> $("toast").classList.remove("show"), ms);
+}
+// avatar + difficulty pickers
+function rebuildAvatarRow(){
+  const row = $("avatarRow"); row.innerHTML = "";
+  for (const [key,a] of Object.entries(AVATARS)){
+    if (a.secret && !S.goldUnlocked) continue;
+    const b = document.createElement("button");
+    b.className = "chip"+(S.avatar===key?" sel":""); b.innerHTML = a.label;
+    b.onclick = () => { S.avatar = key; S.color = a.color; $("avatarColor").value = a.color; rebuildAvatarRow(); setAvatar(); };
+    row.appendChild(b);
+  }
+  if (S.customGLB){
+    const b = document.createElement("button");
+    b.className = "chip"+(S.avatar==="custom"?" sel":""); b.textContent = "YOUR MODEL";
+    b.onclick = () => { S.avatar = "custom"; rebuildAvatarRow(); setAvatar(); };
+    row.appendChild(b);
+  }
+}
+DIFFS.forEach((d,i) => {
+  const b = document.createElement("button");
+  b.className = "chip"+(i===S.diff?" sel":""); b.textContent = d.name;
+  b.onclick = () => { S.diff = i; [...$("diffRow").children].forEach((c,j)=>c.classList.toggle("sel",j===i)); };
+  $("diffRow").appendChild(b);
+});
+const THEMES = [{k:"rodeo",label:"TEXAS RODEO"},{k:"chrome",label:"CLASSIC B&W"}];
+function applyTheme(){
+  const c = CHROME();
+  document.body.classList.toggle("chrome", c);
+  // grayscale the rendered world; blendEnv paints the sky/ground white to sit on
+  renderer.domElement.style.filter = c ? "grayscale(1) contrast(1.05) brightness(1.03)" : "";
+  localStorage.setItem("dinoRodeoTheme", S.theme);
+}
+THEMES.forEach(t => {
+  const b = document.createElement("button");
+  b.className = "chip"+(S.theme===t.k?" sel":""); b.textContent = t.label;
+  b.onclick = () => { S.theme = t.k;
+    [...$("themeRow").querySelectorAll(".chip")].forEach(c=>c.classList.remove("sel"));
+    b.classList.add("sel"); applyTheme(); };
+  $("themeRow").appendChild(b);
+});
+applyTheme();
+rebuildAvatarRow();
+$("avatarColor").oninput = e => { S.color = e.target.value; if (S.avatar!=="custom") setAvatar(); };
+$("glbUpload").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.arrayBuffer().then(buf => new THREE.GLTFLoader().parse(buf, "", gltf => {
+    S.customGLB = gltf.scene; S.avatar = "custom"; rebuildAvatarRow(); setAvatar(); toast("critter wrangled in!");
+  }, err => toast("couldn't read that model, partner")));
+};
+$("musicUpload").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (Music.custom) Music.custom.pause();
+  Music.custom = new Audio(URL.createObjectURL(f));
+  $("musicName").textContent = "♪ " + f.name;
+};
+$("btnMute").onclick = () => {
+  Music.muted = !Music.muted;
+  $("btnMute").style.opacity = Music.muted ? .4 : 1;
+  if (Music.custom){ Music.muted ? Music.custom.pause() : (S.mode==="play" && Music.custom.play()); }
+};
+$("btnPause").onclick = () => togglePause();
+$("btnStart").onclick = () => startRun(0);
+$("btnResume").onclick = () => startRun(S.ckpt);
+$("btnRetry").onclick = () => startRun(S.level);   // continue from the level you died on
+$("btnRestart").onclick = () => startRun(0);
+$("btnPrizeAgain").onclick = () => startRun(0);
+$("btnMenu").onclick = toMenu;
+$("btnPrizeMenu").onclick = toMenu;
+refreshResume();
+
+// ================================= INPUT =================================
+function jump(){
+  if (S.mode!=="play") return;
+  if (S.y <= 0.01){ S.vy = JUMP_V; S.ducking = false; Music.jump(); }
+}
+function duck(on){ if (S.mode==="play") S.ducking = on && S.y<=0.01; }
+addEventListener("keydown", e => {
+  if (e.repeat) return;
+  if (e.code==="Space" || e.code==="ArrowUp"){ e.preventDefault();
+    S.mode==="menu" ? startRun(0) : S.mode==="dead" ? startRun(S.level) : jump(); }
+  if (e.code==="ArrowDown"){ e.preventDefault(); duck(true); }
+  if (e.code==="KeyP") togglePause();
+});
+addEventListener("keyup", e => { if (e.code==="ArrowDown") duck(false); });
+let touchY0 = 0;
+addEventListener("touchstart", e => {
+  if (e.target.closest(".overlay,.hudbox")) return;
+  touchY0 = e.touches[0].clientY; jump();
+}, {passive:true});
+addEventListener("touchmove", e => {
+  if (e.touches[0].clientY - touchY0 > 60){ duck(true); setTimeout(()=>duck(false), 600); }
+}, {passive:true});
+
+// ================================= FLOW =================================
+const cumBefore = i => LEVELS.slice(0, i).reduce((a,l)=>a+l.dist, 0);
+function applyLevel(i, announce){
+  S.level = i;
+  const L = LEVELS[i], D = DIFFS[S.diff];
+  S.speed = L.speed * D.spd;
+  $("hudLevel").textContent = `LEVEL ${i+1} — ${L.name}`;
+  if (announce){ banner(`LEVEL ${i+1}: ${L.name}`); Music.levelUp(); }
+  if (i > S.ckpt){
+    S.ckpt = i; localStorage.setItem("dinoRodeoCkpt", i);
+    toast(`★ CHECKPOINT SAVED — LEVEL ${i+1} ★`);
+  }
+}
+function refreshResume(){
+  const b = $("btnResume");
+  b.classList.toggle("hidden", !(S.ckpt>0));
+  if (S.ckpt>0) b.textContent = `▶ resume from level ${S.ckpt+1}`;
+}
+function startRun(from = 0){
+  show($("menu"),false); show($("gameover"),false); show($("prize"),false); show($("hud"),true);
+  obstacles.forEach(o=>scene.remove(o.mesh)); obstacles.length = 0;
+  S.dist = cumBefore(from); S.score = Math.floor(S.dist);
+  S.y = 0; S.vy = 0; S.ducking = false; S.spawnTimer = 1.2;
+  S.mode = "play";
+  applyLevel(from, true);
+  Music.ensure(); Music.start();
+}
+function toMenu(){
+  S.mode = "menu";
+  show($("menu"),true); show($("gameover"),false); show($("prize"),false); show($("hud"),false);
+  obstacles.forEach(o=>scene.remove(o.mesh)); obstacles.length = 0;
+  refreshResume();
+  Music.stop();
+}
+function togglePause(){
+  if (S.mode==="play"){ S.mode="pause"; banner("PAUSED", 99999); }
+  else if (S.mode==="pause"){ S.mode="play"; $("banner").classList.remove("show"); }
+}
+function die(){
+  S.mode = "dead"; Music.hit(); Music.stop();
+  if (S.score > S.best){ S.best = S.score; localStorage.setItem("dinoRodeoBest", S.best); }
+  $("goScore").textContent = `BOUNTY EARNED: ${S.score}`;
+  $("goBest").textContent  = `BEST BOUNTY: ${S.best}`;
+  $("goLevel").textContent = `MADE IT TO: LEVEL ${S.level+1} — ${LEVELS[S.level].name}`;
+  $("btnRetry").textContent = S.level>0 ? `RIDE AGAIN — LEVEL ${S.level+1}` : "TRY AGAIN";
+  show($("gameover"),true); show($("hud"),false);
+}
+let prizeTimer = null;
+function winPrize(){
+  S.mode = "prize"; Music.stop(); Music.fanfare();
+  S.goldUnlocked = true; localStorage.setItem("dinoRodeoGold","1");
+  if (S.score > S.best){ S.best = S.score; localStorage.setItem("dinoRodeoBest", S.best); }
+  $("przScore").textContent = `FINAL BOUNTY: ${S.score} — BEST: ${S.best}`;
+  rebuildAvatarRow();
+  show($("prize"),true); show($("hud"),false);
+  if (prizeTimer) clearInterval(prizeTimer);
+  let shots = 0;
+  prizeTimer = setInterval(() => { burstFirework(); if (++shots>18) clearInterval(prizeTimer); }, 380);
+}
+
+// ================================= ENVIRONMENT BLEND =================================
+const skyCol = new THREE.Color(), fogCol = new THREE.Color();
+function blendEnv(dt){
+  if (CHROME()){   // flat, bright, colorless — the grayscale filter finishes the look
+    skyCol.lerp(new THREE.Color(0xf7f7f7), dt*1.5);
+    fogCol.lerp(new THREE.Color(0xf2f2f2), dt*1.5);
+    scene.background = skyCol; scene.fog.color.copy(fogCol);
+    sun.intensity += (1.0 - sun.intensity)*dt;
+    hemi.intensity += (.7 - hemi.intensity)*dt;
+    stars.material.opacity += (0 - stars.material.opacity)*dt;
+    groundMat.color.lerp(new THREE.Color(0xf0f0f0), dt*1.5);
+    sunDisc.material.color.lerp(new THREE.Color(0xe0e0e0), dt*1.5);
+    return;
+  }
+  const L = LEVELS[S.level];
+  skyCol.lerp(new THREE.Color(L.sky), dt*1.5);
+  fogCol.lerp(new THREE.Color(L.fog), dt*1.5);
+  scene.background = skyCol;
+  scene.fog.color.copy(fogCol);
+  const night = S.level>=3 ? 1 : 0;
+  sun.intensity += ((night? .35 : 1.1) - sun.intensity)*dt;
+  hemi.intensity += ((night? .25 : .55) - hemi.intensity)*dt;
+  stars.material.opacity += ((night? .9 : 0) - stars.material.opacity)*dt;
+  sunDisc.material.color.lerp(new THREE.Color(night ? 0xe8ecff : 0xffd9a0), dt*1.5);
+  const ds = night ? .65 : 1;
+  sunDisc.scale.x += (ds - sunDisc.scale.x)*dt; sunDisc.scale.y = sunDisc.scale.x;
+  groundMat.color.lerp(new THREE.Color(night ? 0x8890b8 : 0xffffff), dt*1.5);
+}
+scene.background = skyCol.set(LEVELS[0].sky);
+scene.fog.color = fogCol.set(LEVELS[0].fog);
+
+// ================================= MAIN LOOP =================================
+const clock = new THREE.Clock();
+function tick(){
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), .05);
+  S.t += dt;
+
+  if (S.mode==="play"){
+    const D = DIFFS[S.diff];
+    // difficulty also ramps gently within a level
+    S.speed += dt*.12;
+    S.dist += S.speed*dt;
+    S.score = Math.floor(S.dist);
+    $("hudScore").textContent = String(S.score).padStart(4,"0");
+
+    // level progression
+    let cum = 0;
+    for (let i=0;i<LEVELS.length;i++){
+      cum += LEVELS[i].dist;
+      if (S.dist < cum) { if (i!==S.level) applyLevel(i, true); break; }
+      if (i===LEVELS.length-1 && S.dist>=cum) winPrize();
+    }
+
+    // player physics
+    S.vy += G*dt; S.y = Math.max(0, S.y + S.vy*dt);
+    if (S.y===0) S.vy = Math.max(0, S.vy);
+    player.position.y = S.y;
+    player.scale.y = S.ducking ? .5 : 1;
+    player.rotation.z = S.y>0 ? .18 : -.06;  // tuck on jump, lean into the run
+    // gallop animation
+    (player.userData.legs||[]).forEach((l,i)=> l.rotation.x = S.y>0 ? .5 : Math.sin(S.t*18+i*Math.PI)*.7);
+    if (S.y===0 && !S.ducking) player.position.y = Math.abs(Math.sin(S.t*18))*.12;
+    if (S.y<=0.01 && Math.random()<.6) emitDust(-.8+Math.random()*.6, .15, (Math.random()-.5)*.6);
+    camera.position.y = 3.6 + Math.sin(S.t*18)*.02;  // faint gallop in the camera
+
+    // spawn
+    S.spawnTimer -= dt;
+    if (S.spawnTimer<=0){
+      spawnObstacle();
+      const base = LEVELS[S.level].spawn * D.spawn;
+      S.spawnTimer = base*(.7+Math.random()*.7);
+    }
+
+    // move + collide
+    const pw = .9, ph = S.ducking ? 1.0 : 2.0; // player hitbox (forgiving)
+    for (let i=obstacles.length-1;i>=0;i--){
+      const o = obstacles[i];
+      o.mesh.position.x -= S.speed*o.spdMul*dt;
+      if (o.roll) o.mesh.rotation.z += dt*6;
+      if (o.slither) o.mesh.position.z = Math.sin(S.t*8)*0.3;
+      if (o.fly){
+        o.mesh.position.y = o.yBase + Math.sin(S.t*4+i)*.3;
+        o.mesh.userData.wings.forEach((w,j)=> w.rotation.x = Math.sin(S.t*14)*(j?-.6:.6));
+      }
+      if (o.mesh.userData.spark) o.mesh.userData.spark.visible = Math.floor(S.t*10)%2===0;
+      const ox = o.mesh.position.x;
+      if (ox < -12){ scene.remove(o.mesh); obstacles.splice(i,1); continue; }
+      // AABB overlap in x and y
+      if (Math.abs(ox - PLAYER_X) < (o.w+pw)/2){
+        const oyMin = o.mesh.position.y===o.yBase && !o.fly ? 0 : o.mesh.position.y - (o.fly? o.h/2 : 0);
+        const oyMax = (o.fly ? o.mesh.position.y + o.h/2 : o.h);
+        const pyMin = S.y, pyMax = S.y + ph;
+        if (pyMax > oyMin+.15 && pyMin < oyMax-.15) die();
+      }
+    }
+
+    // scroll world
+    grounds.forEach(g => { g.position.x -= S.speed*dt; if (g.position.x < -150) g.position.x += 400; });
+    scenery.forEach(s => {
+      s.position.x -= S.speed*s.userData.par*dt;
+      if (s.position.x < -60) s.position.x += s.userData.par===1 ? 260 : 300;
+    });
+  }
+  else if (S.mode==="menu"){
+    // idle: critter poses at camp, slow turn
+    player.rotation.y = Math.sin(S.t*.5)*.5 + .4;
+    player.position.y = Math.abs(Math.sin(S.t*3))*.08;
+    (player.userData.legs||[]).forEach(l=> l.rotation.x = 0);
+  }
+  else if (S.mode==="prize"){
+    player.rotation.y += dt*2; // victory spin
+    player.position.y = Math.abs(Math.sin(S.t*6))*.5;
+  }
+  if (S.mode!=="menu") player.rotation.y += (0-player.rotation.y)*(S.mode==="prize"?0:dt*5);
+
+  // always-on ambience
+  windmills.forEach(w => w.userData.fan.rotation.x += dt*1.6);
+  clouds.forEach((c,i) => {
+    c.position.x -= dt*(S.mode==="play" ? S.speed*.08 : .3)*(1+i*.1);
+    if (c.position.x < -80) c.position.x += 280;
+  });
+  blendEnv(dt);
+  updateDust(dt);
+  updateFireworks(dt);
+  renderer.render(scene, camera);
+}
+tick();
+
+// lazydev: self-checks — level math and hitbox sanity, runs once, logs only on failure
+console.assert(LEVELS.length===5, "need 5 levels");
+console.assert(LEVELS.reduce((a,l)=>a+l.dist,0)===3100, "total distance changed — update if intentional");
+console.assert(Object.keys(BUILDERS).sort().join()==[...new Set(LEVELS.flatMap(l=>l.obstacles))].sort().join(), "every level obstacle has a builder");
+console.assert(JUMP_V*JUMP_V/(2*-G) > 2.8, "jump must clear tallest cactus (2.8)");
+// lazydev: every cactus cluster the generator can emit must fit inside the jump's airtime
+(()=>{ const grav=-G, pw=.9, SP=.75, SAFE=.65;
+  const Tair=hc=>Math.sqrt(Math.max(0,JUMP_V*JUMP_V-2*grav*hc))/(grav/2);
+  const W=k=>(k-1)*SP+.8;
+  let ok=true;
+  for (let sp=12; sp<=45; sp++){ const v=sp;
+    for (let n=1;n<=3;n++){ const w=W(n);
+      const need=(w+pw)/(SAFE*v), val=need*grav/2, inside=JUMP_V*JUMP_V-val*val;
+      const cap=inside<=0?-1:inside/(2*grav)+.15;
+      if (n>1 && cap<1.2) continue;                    // this width would be thinned away
+      const h=Math.min(2.8, Math.max(1.2, cap<0?1.2:cap));
+      if ((w+pw)/v > Tair(h-.15)) ok=false;            // overlap must fit within airtime
+    }}
+  console.assert(ok, "3D cactus generator can emit an unclearable bunch"); })();
+
+</script>
+</body>
+</html>
