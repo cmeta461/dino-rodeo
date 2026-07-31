@@ -80,6 +80,16 @@
 <div id="banner"></div>
 <div id="toast"></div>
 
+<!-- PAUSE -->
+<div id="pauseMenu" class="overlay hidden">
+  <div class="poster">
+    <div class="sub">&#9733; HOLD YER HORSES &#9733;</div>
+    <h1 style="font-size:clamp(26px,5vw,44px)">PAUSED</h1>
+    <button class="big" id="btnResumePlay">KEEP RIDIN'</button>
+    <div class="row"><button class="chip" id="btnPauseMenu">back to camp</button></div>
+  </div>
+</div>
+
 <div id="menu" class="overlay">
   <div class="poster">
     <div class="sub">&#9733; THE TERRITORY OF TEXAS PRESENTS &#9733;</div>
@@ -675,6 +685,8 @@ $("btnMute").onclick = () => {
   if (Music.custom){ Music.muted ? Music.custom.pause() : (S.mode==="play" && Music.custom.play()); }
 };
 $("btnPause").onclick = () => togglePause();
+$("btnResumePlay").onclick = () => togglePause();
+$("btnPauseMenu").onclick = toMenu;
 $("btnStart").onclick = () => startRun(0);
 $("btnResume").onclick = () => startRun(S.ckpt);
 $("btnRetry").onclick = () => startRun(S.level);
@@ -724,7 +736,7 @@ function refreshResume(){
 }
 refreshResume();
 function startRun(from = 0){
-  show($("menu"),false); show($("gameover"),false); show($("prize"),false); show($("hud"),true);
+  show($("menu"),false); show($("gameover"),false); show($("prize"),false); show($("pauseMenu"),false); show($("hud"),true);
   obstacles.length = 0; fw.length = 0;
   S.dist = cumBefore(from); S.score = Math.floor(S.dist);
   S.y = 0; S.vy = 0; S.ducking = false; S.spawnTimer = 1.2;
@@ -734,14 +746,14 @@ function startRun(from = 0){
 }
 function toMenu(){
   S.mode = "menu";
-  show($("menu"),true); show($("gameover"),false); show($("prize"),false); show($("hud"),false);
+  show($("menu"),true); show($("gameover"),false); show($("prize"),false); show($("pauseMenu"),false); show($("hud"),false);
   obstacles.length = 0;
   refreshResume();
   Music.stop();
 }
 function togglePause(){
-  if (S.mode==="play"){ S.mode="pause"; banner("PAUSED", 99999); }
-  else if (S.mode==="pause"){ S.mode="play"; $("banner").classList.remove("show"); }
+  if (S.mode==="play"){ S.mode="pause"; show($("pauseMenu"),true); Music.stop(); }
+  else if (S.mode==="pause"){ S.mode="play"; show($("pauseMenu"),false); Music.start(); }
 }
 function die(){
   S.mode = "dead"; Music.hit(); Music.stop();
